@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Omega Técnicos</title>
+<meta name="theme-color" content="#FF8C00">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Omega Técnicos">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{display:flex;flex-direction:column;background:#1a1a2e;color:#fff;
+       font:16px/1.4 system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
+  iframe{flex:1;width:100%;border:0;background:#fff}
+  #barra{display:flex;align-items:center;gap:12px;padding:12px 16px;
+         padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  #barra p{flex:1}
+  button{border:0;border-radius:8px;padding:12px 16px;font:700 15px system-ui,sans-serif;cursor:pointer}
+  #instalar{background:#FF8C00;color:#1a1a2e}
+  #cerrar{background:transparent;color:#fff}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<iframe id="app" title="Omega Técnicos" allow="camera; geolocation; clipboard-write"></iframe>
+<div id="barra" hidden>
+  <p id="texto">Instala la app en tu teléfono.</p>
+  <button id="instalar" type="button" hidden>Instalar app</button>
+  <button id="cerrar" type="button" aria-label="Cerrar aviso">✕</button>
+</div>
+<script>
+  // Mismo enlace de siempre: aquí no se cambia nada en Apps Script
+  const URL_APP = 'https://script.google.com/macros/s/AKfycbzpyyImSlRFpfvmTb3AnvKjMj7M-Fug5IdKIkFE32_d7ngDqdCK0-fjqSg4NVIeUZP5/exec';
+
+  const $ = id => document.getElementById(id);
+  $('app').src = URL_APP + location.search; // conserva parámetros como ?d=
+
+  const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let aviso = null;
+
+  if (!instalada && esIOS) {
+    $('texto').textContent = 'Para instalar: en Safari toca Compartir y luego "Agregar a inicio".';
+    $('barra').hidden = false;
+  }
+
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    aviso = e;
+    $('instalar').hidden = $('barra').hidden = false;
+  });
+
+  $('instalar').onclick = async () => {
+    aviso.prompt();
+    await aviso.userChoice;
+    $('barra').hidden = true;
+  };
+  $('cerrar').onclick = () => { $('barra').hidden = true; };
+  addEventListener('appinstalled', () => { $('barra').hidden = true; });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
