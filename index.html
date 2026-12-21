@@ -15,51 +15,77 @@
   body{display:flex;flex-direction:column;background:#1a1a2e;color:#fff;
        font:16px/1.4 system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
   iframe{flex:1;width:100%;border:0;background:#fff}
-  #barra{display:flex;align-items:center;gap:12px;padding:12px 16px;
-         padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-  #barra p{flex:1}
+  .barra{display:flex;align-items:center;gap:12px;padding:12px 16px}
+  .barra p{flex:1}
+  #fallo{background:#fff3e6;color:#1a1a2e;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  #instalarBarra{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
   button{border:0;border-radius:8px;padding:12px 16px;font:700 15px system-ui,sans-serif;cursor:pointer}
-  #instalar{background:#FF8C00;color:#1a1a2e}
+  #instalar,#abrirNormal{background:#FF8C00;color:#1a1a2e}
   #cerrar{background:transparent;color:#fff}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <iframe id="app" title="Omega Técnicos" allow="camera; geolocation; clipboard-write"></iframe>
-<div id="barra" hidden>
+
+<div id="fallo" class="barra" hidden>
+  <p>¿No carga o ves un error de Google?</p>
+  <button id="abrirNormal" type="button">Abrir en modo normal</button>
+</div>
+
+<div id="instalarBarra" class="barra" hidden>
   <p id="texto">Instala la app en tu teléfono.</p>
   <button id="instalar" type="button" hidden>Instalar app</button>
   <button id="cerrar" type="button" aria-label="Cerrar aviso">✕</button>
 </div>
+
 <script>
   // Mismo enlace de siempre: aquí no se cambia nada en Apps Script
   const URL_APP = 'https://script.google.com/macros/s/AKfycbzpyyImSlRFpfvmTb3AnvKjMj7M-Fug5IdKIkFE32_d7ngDqdCK0-fjqSg4NVIeUZP5/exec';
+  const ESPERA_MS = 12000; // tiempo para que la app confirme que cargó
 
   const $ = id => document.getElementById(id);
   $('app').src = URL_APP + location.search; // conserva parámetros como ?d=
 
+  // ── Aviso de respaldo ──
+  // La app de Apps Script envía 'omega-ok' cuando carga bien. Si no llega
+  // (error 401 de Google por varias cuentas, cookies bloqueadas, etc.),
+  // se ofrece abrirla directamente, que sí funciona en esos teléfonos.
+  let cargo = false;
+  addEventListener('message', e => {
+    if (e.data !== 'omega-ok') return;
+    let host = '';
+    try { host = new URL(e.origin).hostname; } catch (err) {}
+    if (!host.endsWith('.googleusercontent.com') && host !== 'script.google.com') return;
+    cargo = true;
+    $('fallo').hidden = true;
+  });
+  setTimeout(() => { if (!cargo) $('fallo').hidden = false; }, ESPERA_MS);
+  $('abrirNormal').onclick = () => { location.href = URL_APP + location.search; };
+
+  // ── Instalación ──
   const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
   let aviso = null;
 
   if (!instalada && esIOS) {
     $('texto').textContent = 'Para instalar: en Safari toca Compartir y luego "Agregar a inicio".';
-    $('barra').hidden = false;
+    $('instalarBarra').hidden = false;
   }
 
   addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     aviso = e;
-    $('instalar').hidden = $('barra').hidden = false;
+    $('instalar').hidden = $('instalarBarra').hidden = false;
   });
 
   $('instalar').onclick = async () => {
     aviso.prompt();
     await aviso.userChoice;
-    $('barra').hidden = true;
+    $('instalarBarra').hidden = true;
   };
-  $('cerrar').onclick = () => { $('barra').hidden = true; };
-  addEventListener('appinstalled', () => { $('barra').hidden = true; });
+  $('cerrar').onclick = () => { $('instalarBarra').hidden = true; };
+  addEventListener('appinstalled', () => { $('instalarBarra').hidden = true; });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
